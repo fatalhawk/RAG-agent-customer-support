@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise RAG Customer Support Agent</title>
+    <!-- Google Fonts: Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f5f7ff',
+                            100: '#ebf0ff',
+                            200: '#d6e0ff',
+                            300: '#b3c7ff',
+                            400: '#85a3ff',
+                            500: '#5c7aff',
+                            600: '#475df2',
+                            700: '#3848db',
+                            800: '#2f3ab5',
+                            900: '#2a3491',
+                            950: '#1b2057',
+                        },
+                        darkBg: '#090a16',
+                        glassBg: 'rgba(17, 18, 36, 0.7)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: radial-gradient(circle at 50% 0%, #151a3a 0%, #090a16 70%);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        .glassmorphism {
+            background: rgba(17, 18, 36, 0.7);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glassmorphism-light {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .chat-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .chat-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 999px;
+        }
+        .glow-btn {
+            position: relative;
+            overflow: hidden;
+        }
+        .glow-btn::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(120deg, transparent, rgba(255,255,255,0.2), transparent);
+            transform: translateX(-100%);
+            transition: 0.6s;
+        }
+        .glow-btn:hover::after {
+            transform: translateX(100%);
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col antialiased">
+
+    <!-- Header / Navbar -->
+    <header class="w-full glassmorphism sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-brand-400 to-brand-700 flex items-center justify-center shadow-lg shadow-brand-500/20">
+                <i data-lucide="bot" class="text-white h-6 w-6"></i>
+            </div>
+            <div>
+                <h1 class="font-display font-bold text-lg leading-tight bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-slate-400">
+                    Aegis RAG Agent
+                </h1>
+                <p class="text-xs text-brand-400 font-medium tracking-wide">CUSTOMER SUPPORT ANALYTICS</p>
+            </div>
+        </div>
+
+        <!-- System Stats / Badges -->
+        <div class="hidden md:flex items-center gap-6 text-sm">
+            <div class="flex items-center gap-2 glassmorphism-light px-3 py-1.5 rounded-lg">
+                <i data-lucide="database" class="text-emerald-400 h-4 w-4"></i>
+                <span class="text-slate-300 font-medium">Vectors:</span>
+                <span id="stat-vectors" class="text-white font-semibold">-</span>
+            </div>
+            <div class="flex items-center gap-2 glassmorphism-light px-3 py-1.5 rounded-lg">
+                <i data-lucide="cpu" class="text-cyan-400 h-4 w-4"></i>
+                <span class="text-slate-300 font-medium">Memory:</span>
+                <span id="stat-memory" class="text-white font-semibold">-</span>
+            </div>
+            <div class="flex items-center gap-2 glassmorphism-light px-3 py-1.5 rounded-lg">
+                <i data-lucide="file-text" class="text-brand-400 h-4 w-4"></i>
+                <span class="text-slate-300 font-medium">Files:</span>
+                <span id="stat-files" class="text-white font-semibold">-</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+        <!-- Sidebar (Sessions, Controls, Operations) -->
+        <section class="lg:col-span-1 flex flex-col gap-6">
+            
+            <!-- Upload Box -->
+            <div class="glassmorphism p-5 rounded-2xl flex flex-col gap-4">
+                <h3 class="font-display font-semibold text-md flex items-center gap-2 text-white">
+                    <i data-lucide="upload-cloud" class="text-brand-400 h-5 w-5"></i>
+                    Upload New Ticket
+                </h3>
+                <label class="w-full flex flex-col items-center px-4 py-6 glassmorphism-light rounded-xl cursor-pointer hover:bg-white/5 transition border border-dashed border-slate-700 hover:border-slate-500">
+                    <i data-lucide="file-plus" class="text-slate-400 h-8 w-8 mb-2"></i>
+                    <span class="text-xs text-slate-300 font-medium">Upload PDF or TXT ticket</span>
+                    <input type="file" id="ticket-file-input" class="hidden" accept=".txt,.pdf">
+                </label>
+                <div id="upload-status" class="text-xs text-slate-400 hidden mt-1"></div>
+            </div>
+
+            <!-- Chat Sessions List -->
+            <div class="glassmorphism p-5 rounded-2xl flex-1 flex flex-col gap-4 min-h-[200px]">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-display font-semibold text-md flex items-center gap-2 text-white">
+                        <i data-lucide="message-square" class="text-brand-400 h-5 w-5"></i>
+                        Active Sessions
+                    </h3>
+                    <button onclick="createNewSession()" class="text-xs text-brand-400 hover:text-brand-300 font-medium flex items-center gap-1">
+                        <i data-lucide="plus" class="h-3 w-3"></i> New
+                    </button>
+                </div>
+                <div id="session-list" class="flex flex-col gap-2 overflow-y-auto max-h-[300px]">
+                    <!-- Sessions populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Profile Latency Button -->
+            <div class="glassmorphism p-5 rounded-2xl">
+                <button onclick="runProfiling()" class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 font-semibold text-sm transition flex items-center justify-center gap-2 border border-slate-700">
+                    <i data-lucide="zap" class="text-amber-400 h-4 w-4"></i>
+                    Profile Embedding Latency
+                </button>
+                <div id="profile-results" class="text-[11px] text-slate-400 mt-2 font-mono whitespace-pre-wrap hidden"></div>
+            </div>
+        </section>
+
+        <!-- Chat Main Area -->
+        <section class="lg:col-span-3 flex flex-col glassmorphism rounded-2xl overflow-hidden min-h-[500px]">
+            
+            <!-- Chat Header -->
+            <div class="px-6 py-4 bg-slate-950/40 border-b border-white/5 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                    <div>
+                        <span id="current-session-title" class="text-sm font-semibold text-white">Session: Default</span>
+                        <span id="current-session-turn" class="text-xs text-slate-400 block">Turn 0</span>
+                    </div>
+                </div>
+                <button onclick="clearCurrentSession()" class="text-xs text-rose-400 hover:text-rose-300 font-medium flex items-center gap-1.5 transition">
+                    <i data-lucide="trash-2" class="h-3.5 w-3.5"></i> Clear Memory
+                </button>
+            </div>
+
+            <!-- Tabs Navigation -->
+            <div class="px-6 py-2 bg-slate-950/60 border-b border-white/5 flex items-center gap-4 text-xs font-semibold uppercase tracking-wider">
+                <button id="tab-chat-btn" onclick="switchTab('chat')" class="py-2 border-b-2 border-brand-500 text-white flex items-center gap-1.5 transition">
+                    <i data-lucide="message-square" class="h-3.5 w-3.5"></i> Chat Agent
+                </button>
+                <button id="tab-add-btn" onclick="switchTab('add-ticket')" class="py-2 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-1.5 transition">
+                    <i data-lucide="file-plus" class="h-3.5 w-3.5"></i> Add Custom Ticket
+                </button>
+            </div>
+
+            <!-- Chat Tab Content -->
+            <div id="tab-chat-content" class="flex-1 flex flex-col">
+                <!-- Chat Message Window -->
+                <div id="chat-messages" class="flex-1 p-6 overflow-y-auto chat-scroll flex flex-col gap-4 max-h-[550px] min-h-[350px]">
+                    <div class="flex gap-4 p-4 rounded-xl glassmorphism-light">
+                        <div class="h-9 w-9 rounded-lg bg-brand-500/20 text-brand-400 flex items-center justify-center flex-shrink-0">
+                            <i data-lucide="bot" class="h-5 w-5"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-white mb-1">Aegis Agent</p>
+                            <p class="text-sm text-slate-300 leading-relaxed">
+                                Hello! I am Aegis, your analytics agent. Ask me anything about client tickets, bugs, or request system summaries.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Query Input Bar -->
+                <div class="p-4 bg-slate-950/20 border-t border-white/5">
+                    <form id="chat-form" class="flex gap-3">
+                        <input type="text" id="query-input" placeholder="Ask Aegis about tickets, bugs or client history..." class="flex-1 bg-slate-900/60 border border-slate-700/80 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 placeholder-slate-500 text-white" required>
+                        <button type="submit" class="glow-btn px-5 py-3 rounded-xl bg-gradient-to-r from-brand-600 to-brand-700 hover:from-brand-500 hover:to-brand-600 font-medium text-sm text-white flex items-center gap-2 shadow-lg shadow-brand-500/10 transition">
+                            <span>Send</span>
+                            <i data-lucide="send" class="h-4 w-4"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Add Ticket Tab Content -->
+            <div id="tab-add-content" class="flex-1 p-6 overflow-y-auto chat-scroll hidden flex flex-col gap-6 max-h-[650px] min-h-[350px]">
+                <div>
+                    <h3 class="font-display font-bold text-lg text-white">Create Custom Ticket</h3>
+                    <p class="text-xs text-slate-400">Add a ticket to the database based on the fields of the customer support dataset.</p>
+                </div>
+                <form id="add-ticket-form" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-xs font-semibold text-slate-300">Customer Name</label>
+                        <input type="text" name="customer_name" placeholder="Marisa Obrien" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white" required>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-xs font-semibold text-slate-300">Customer Email</label>
+                        <input type="email" name="customer_email" placeholder="customer@example.com" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white" required>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-xs font-semibold text-slate-300">Customer Age</label>
+                        <input type="number" name="customer_age" placeholder="32" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white" required>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-xs font-semibold text-slate-300">Customer Gender</label>
+                        <select name="customer_gender" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white" required>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-xs font-semibold text-slate-300">Product Purchased</label>
+                        <input type="text" name="product_purchased" placeholder="GoPro Hero" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white" required>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-xs font-semibold text-slate-300">Ticket Type</label>
+                        <select name="ticket_type" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white" required>
+                            <option value="Technical issue">Technical issue</option>
+                            <option value="Billing inquiry">Billing inquiry</option>
+                            <option value="Cancellation request">Cancellation request</option>
+                            <option value="Product inquiry">Product inquiry</option>
+                            <option value="Refund request">Refund request</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-xs font-semibold text-slate-300">Ticket Priority</label>
+                        <select name="ticket_priority" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white" required>
+                            <option value="Critical">Critical</option>
+                            <option value="High">High</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Low">Low</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-xs font-semibold text-slate-300">Ticket Channel</label>
+                        <select name="ticket_channel" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white" required>
+                            <option value="Chat">Chat</option>
+                            <option value="Email">Email</option>
+                            <option value="Phone">Phone</option>
+                            <option value="Social media">Social media</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-1.5 md:col-span-2">
+                        <label class="text-xs font-semibold text-slate-300">Ticket Subject</label>
+                        <input type="text" name="ticket_subject" placeholder="Product setup issue" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white" required>
+                    </div>
+                    <div class="flex flex-col gap-1.5 md:col-span-2">
+                        <label class="text-xs font-semibold text-slate-300">Ticket Description</label>
+                        <textarea name="ticket_description" placeholder="Describe the issue..." rows="4" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white" required></textarea>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-xs font-semibold text-slate-300">Ticket Status</label>
+                        <select name="ticket_status" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white" required>
+                            <option value="Open">Open</option>
+                            <option value="Pending Customer Response">Pending Customer Response</option>
+                            <option value="Closed">Closed</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label class="text-xs font-semibold text-slate-300">Customer Satisfaction Rating (1-5)</label>
+                        <select name="customer_satisfaction_rating" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white">
+                            <option value="">N/A</option>
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-1.5 md:col-span-2">
+                        <label class="text-xs font-semibold text-slate-300">Resolution Details (Optional)</label>
+                        <textarea name="resolution" placeholder="How was this resolved? (Required if status is Closed)" rows="2" class="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-brand-500 text-white"></textarea>
+                    </div>
+                    <div class="md:col-span-2 flex justify-end gap-3 mt-2">
+                        <span id="form-status" class="text-xs self-center hidden"></span>
+                        <button type="submit" class="glow-btn px-6 py-2.5 rounded-xl bg-gradient-to-r from-brand-600 to-brand-700 hover:from-brand-500 hover:to-brand-600 font-semibold text-sm text-white flex items-center gap-2 shadow-lg shadow-brand-500/10 transition">
+                            <span>Submit Ticket</span>
+                            <i data-lucide="check" class="h-4 w-4"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full text-center py-4 border-t border-white/5 mt-auto">
+        <p class="text-xs text-slate-500">&copy; 2026 Aegis Intelligence systems. Powered by FastAPI, LlamaIndex & Groq.</p>
+    </footer>
+
+    <script>
+        let currentSessionId = 'default';
+        
+        // Init Lucide Icons
+        lucide.createIcons();
+
+        // Fetch System Stats
+        async function fetchStats() {
+            try {
+                const res = await fetch('/health');
+                if (res.ok) {
+                    const data = await res.json();
+                    document.getElementById('stat-vectors').innerText = data.collection_count;
+                    document.getElementById('stat-memory').innerText = data.memory_mb + ' MB';
+                    document.getElementById('stat-files').innerText = data.collection_count; // approximation
+                }
+            } catch (err) {
+                console.error("Failed to load stats", err);
+            }
+        }
+
+        // Fetch Session List
+        async function fetchSessions() {
+            try {
+                const res = await fetch('/sessions');
+                if (res.ok) {
+                    const sessions = await res.json();
+                    const listEl = document.getElementById('session-list');
+                    listEl.innerHTML = '';
+                    
+                    if (sessions.length === 0) {
+                        listEl.innerHTML = `<span class="text-xs text-slate-500 text-center py-2">No active sessions</span>`;
+                        return;
+                    }
+
+                    sessions.forEach(s => {
+                        const activeClass = s === currentSessionId ? 'bg-brand-600/20 border-brand-500 text-white' : 'glassmorphism-light text-slate-400 hover:bg-white/5 border-transparent';
+                        const el = document.createElement('div');
+                        el.className = `flex items-center justify-between px-3 py-2 rounded-lg border text-xs cursor-pointer transition font-medium ${activeClass}`;
+                        el.onclick = () => selectSession(s);
+                        el.innerHTML = `
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="message-square" class="h-3.5 w-3.5"></i>
+                                <span>${s}</span>
+                            </div>
+                            <button onclick="deleteSession(event, '${s}')" class="text-slate-500 hover:text-rose-400 transition p-0.5">
+                                <i data-lucide="x" class="h-3 w-3"></i>
+                            </button>
+                        `;
+                        listEl.appendChild(el);
+                    });
+                    lucide.createIcons();
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function selectSession(sessionId) {
+            currentSessionId = sessionId;
+            document.getElementById('current-session-title').innerText = `Session: ${sessionId}`;
+            fetchSessions();
+        }
+
+        async function createNewSession() {
+            const sid = Math.random().toString(36).substring(2, 8);
+            selectSession(sid);
+        }
+
+        async function deleteSession(event, sid) {
+            event.stopPropagation();
+            try {
+                const res = await fetch(`/sessions/${sid}`, { method: 'DELETE' });
+                if (res.ok) {
+                    if (currentSessionId === sid) {
+                        currentSessionId = 'default';
+                        document.getElementById('current-session-title').innerText = 'Session: Default';
+                    }
+                    fetchSessions();
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function clearCurrentSession() {
+            if (currentSessionId === 'default') {
+                const chatBox = document.getElementById('chat-messages');
+                chatBox.innerHTML = '';
+                return;
+            }
+            await deleteSession(new Event('click'), currentSessionId);
+            const chatBox = document.getElementById('chat-messages');
+            chatBox.innerHTML = '';
+        }
+
+        // Upload Ticket Handler
+        const fileInput = document.getElementById('ticket-file-input');
+        fileInput.onchange = async () => {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const statusEl = document.getElementById('upload-status');
+            statusEl.className = "text-xs text-amber-400 block";
+            statusEl.innerText = `Uploading: ${file.name}...`;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const res = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    statusEl.className = "text-xs text-emerald-400 block";
+                    statusEl.innerText = `Uploaded! Created ${data.chunks_created} chunks in ${data.latency_s}s.`;
+                    fetchStats();
+                } else {
+                    const err = await res.json();
+                    statusEl.className = "text-xs text-rose-400 block";
+                    statusEl.innerText = `Error: ${err.detail}`;
+                }
+            } catch (err) {
+                statusEl.className = "text-xs text-rose-400 block";
+                statusEl.innerText = "Connection failed.";
+            }
+        };
+
+        // Profile Ingestion Handler
+        async function runProfiling() {
+            const resEl = document.getElementById('profile-results');
+            resEl.className = "text-[11px] text-amber-400 mt-2 font-mono whitespace-pre-wrap block";
+            resEl.innerText = "Profiling in progress... (takes ~10s)";
+
+            try {
+                const res = await fetch('/profile/ingest?batch_sizes=8&batch_sizes=16&batch_sizes=32', { method: 'POST' });
+                if (res.ok) {
+                    const data = await res.json();
+                    resEl.className = "text-[11px] text-emerald-400 mt-2 font-mono whitespace-pre-wrap block";
+                    resEl.innerText = JSON.stringify(data.profiling_results, null, 2);
+                } else {
+                    resEl.className = "text-[11px] text-rose-400 mt-2 font-mono whitespace-pre-wrap block";
+                    resEl.innerText = "Profiling failed.";
+                }
+            } catch (err) {
+                resEl.innerText = "Error connecting to backend.";
+            }
+        }
+
+        function switchTab(tabId) {
+            const chatBtn = document.getElementById('tab-chat-btn');
+            const addBtn = document.getElementById('tab-add-btn');
+            const chatContent = document.getElementById('tab-chat-content');
+            const addContent = document.getElementById('tab-add-content');
+
+            if (tabId === 'chat') {
+                chatBtn.className = "py-2 border-b-2 border-brand-500 text-white flex items-center gap-1.5 transition";
+                addBtn.className = "py-2 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-1.5 transition";
+                chatContent.classList.remove('hidden');
+                addContent.classList.add('hidden');
+            } else {
+                addBtn.className = "py-2 border-b-2 border-brand-500 text-white flex items-center gap-1.5 transition";
+                chatBtn.className = "py-2 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-1.5 transition";
+                addContent.classList.remove('hidden');
+                chatContent.classList.add('hidden');
+            }
+        }
+
+        // Add Ticket Form Handler
+        const addTicketForm = document.getElementById('add-ticket-form');
+        addTicketForm.onsubmit = async (e) => {
+            e.preventDefault();
+            const statusEl = document.getElementById('form-status');
+            statusEl.className = "text-xs text-amber-400 self-center block";
+            statusEl.innerText = "Submitting ticket...";
+            statusEl.classList.remove('hidden');
+
+            const formData = new FormData(addTicketForm);
+            const payload = {};
+            formData.forEach((value, key) => {
+                if (key === 'customer_age') {
+                    payload[key] = parseInt(value, 10);
+                } else {
+                    payload[key] = value;
+                }
+            });
+
+            try {
+                const res = await fetch('/tickets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    statusEl.className = "text-xs text-emerald-400 self-center block";
+                    statusEl.innerText = `Success! Created ${data.ticket_id} and indexed in database.`;
+                    addTicketForm.reset();
+                    fetchStats();
+                    setTimeout(() => {
+                        statusEl.classList.add('hidden');
+                        switchTab('chat');
+                    }, 2000);
+                } else {
+                    const err = await res.json();
+                    statusEl.className = "text-xs text-rose-400 self-center block";
+                    statusEl.innerText = `Error: ${err.detail || 'Failed to submit'}`;
+                }
+            } catch (err) {
+                statusEl.className = "text-xs text-rose-400 self-center block";
+                statusEl.innerText = "Connection failed.";
+            }
+        };
+
+        // Chat Form Streaming Submission
+        const form = document.getElementById('chat-form');
+        const queryInput = document.getElementById('query-input');
+        const chatBox = document.getElementById('chat-messages');
+
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            const query = queryInput.value.trim();
+            if (!query) return;
+
+            queryInput.value = '';
+
+            // Render user message
+            const userMsgEl = document.createElement('div');
+            userMsgEl.className = "flex gap-4 p-4 rounded-xl bg-slate-900/40 border border-white/5 self-end max-w-2xl";
+            userMsgEl.innerHTML = `
+                <div class="flex-1 text-right">
+                    <p class="text-sm font-semibold text-white mb-1">User</p>
+                    <p class="text-sm text-slate-300 leading-relaxed">${query}</p>
+                </div>
+                <div class="h-9 w-9 rounded-lg bg-slate-800 text-slate-400 flex items-center justify-center flex-shrink-0">
+                    <i data-lucide="user" class="h-5 w-5"></i>
+                </div>
+            `;
+            chatBox.appendChild(userMsgEl);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            lucide.createIcons();
+
+            // Render template agent message placeholder
+            const agentMsgEl = document.createElement('div');
+            agentMsgEl.className = "flex gap-4 p-4 rounded-xl glassmorphism-light self-start max-w-2xl w-full";
+            agentMsgEl.innerHTML = `
+                <div class="h-9 w-9 rounded-lg bg-brand-500/20 text-brand-400 flex items-center justify-center flex-shrink-0">
+                    <i data-lucide="bot" class="h-5 w-5"></i>
+                </div>
+                <div class="flex-1">
+                    <p class="text-sm font-semibold text-white mb-1 flex items-center justify-between">
+                        <span>Aegis Agent</span>
+                        <span id="streaming-status" class="text-[10px] text-brand-400 animate-pulse">thinking...</span>
+                    </p>
+                    <div id="streaming-text" class="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap"></div>
+                </div>
+            `;
+            chatBox.appendChild(agentMsgEl);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            lucide.createIcons();
+
+            const textEl = agentMsgEl.querySelector('#streaming-text');
+            const statusEl = agentMsgEl.querySelector('#streaming-status');
+
+            try {
+                const response = await fetch('/query/stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: query,
+                        session_id: currentSessionId,
+                        top_k: 8
+                    })
+                });
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let finished = false;
+
+                while (!finished) {
+                    const { value, done } = await reader.read();
+                    finished = done;
+                    if (value) {
+                        const chunk = decoder.decode(value);
+                        // Process Server Sent Event chunks
+                        const lines = chunk.split('\n');
+                        for (let line of lines) {
+                            if (line.startsWith('data: ')) {
+                                try {
+                                    const event = JSON.parse(line.substring(6));
+                                    if (event.type === 'token') {
+                                        statusEl.innerText = "streaming...";
+                                        textEl.innerText += event.content;
+                                        chatBox.scrollTop = chatBox.scrollHeight;
+                                    } else if (event.type === 'tool_call') {
+                                        statusEl.innerText = `calling tool: ${event.tool}...`;
+                                    } else if (event.type === 'done') {
+                                        statusEl.innerText = `finished (${event.latency_s}s)`;
+                                        document.getElementById('current-session-turn').innerText = `Turn ${event.turn}`;
+                                    } else if (event.type === 'error') {
+                                        statusEl.innerText = "error";
+                                        textEl.innerText = `Agent Error: ${event.message}`;
+                                    }
+                                } catch(e) {}
+                            }
+                        }
+                    }
+                }
+            } catch (err) {
+                statusEl.innerText = "failed";
+                textEl.innerText = "Connection lost.";
+            }
+
+            fetchStats();
+            fetchSessions();
+        };
+
+        // Initial Boot
+        fetchStats();
+        fetchSessions();
+        setInterval(fetchStats, 10000); // Poll health stats every 10s
+    </script>
+</body>
+</html>
