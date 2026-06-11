@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  api:
+    build: .
+    ports:
+      - "8000:7860"
+    volumes:
+      - ./chroma_db:/app/chroma_db
+      - ./tickets:/app/tickets
+    environment:
+      - REDIS_HOST=redis
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - RAG_API_KEY=${RAG_API_KEY}
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+
+  worker:
+    build: .
+    command: rq worker ingestion
+    volumes:
+      - ./chroma_db:/app/chroma_db
+      - ./tickets:/app/tickets
+    environment:
+      - REDIS_HOST=redis
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - RAG_API_KEY=${RAG_API_KEY}
+    depends_on:
+      - redis
