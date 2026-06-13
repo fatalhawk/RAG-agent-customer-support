@@ -2,6 +2,8 @@
 
 An Agentic RAG (Retrieval-Augmented Generation) pipeline for customer support ticket analytics, built with FastAPI and LlamaIndex.
 
+Live at - <https://huggingface.co/spaces/fatalhawk/Customer-Support-RAG-Agent>
+
 ## Features
 
 - **FastAPI Backend**: Async endpoints with background batch ingestion, SSE streaming, API key authentication, and latency/memory profiling.
